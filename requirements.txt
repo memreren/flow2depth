@@ -1,0 +1,6 @@
+# Python 3.11+ (the config loader uses the stdlib tomllib).
+numpy
+opencv-python
+torch
+torchvision        # RAFT optical-flow weights (torchvision.models.optical_flow)
+scipy              # L-BFGS-B pose-refinement backend (the paper-faithful optimizer)

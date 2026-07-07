@@ -1,0 +1,141 @@
+# flow2depth -- unified config for the viewer (online_viewer.py) and the headless
+# evaluator (evaluate_kitti.py). Both read this file; CLI flags override individual
+# keys (precedence: CLI > config > built-in default). Section names are cosmetic --
+# only the leaf keys matter, and they map 1:1 to the Config dataclass / CLI flags.
+#
+# KITTI data is NOT bundled (it is gitignored). Point the [sequence] block at your
+# local copy. Trained weights are a GitHub Release asset (see README) -- put the .pt
+# under weights/ or pass --weights.
+#
+# Uncomment exactly ONE [sequence*] block. The fusion net was trained on the COLOR
+# camera (image_02) with RAFT flow, so evaluation should use an image_02 block for
+# in-distribution inputs.
+#
+# Viewer   : python online_viewer.py  --config configs/default.toml
+# Evaluate : python evaluate_kitti.py --config configs/default.toml --save-video \
+#              --output-root outputs/eval_seq04
+
+# ============================================================================
+# SEQUENCE (data paths) -- seq04 == raw drive 2011_09_30_drive_0016, COLOR image_02
+# ============================================================================
+[sequence]
+# Rectified color image_02 frames -- what flow + depth run on (10-digit names).
+img_dir = "data/2011_09_30_drive_0016_sync/image_02/data"
+# Odometry calib; P0's 3x3 is the rectified intrinsic K (identical across cams here).
+calib = "data/data_odometry_gray/dataset/sequences/04/calib.txt"
+# Odometry GT poses (cam0 camera-to-world); gives the relative pose T_ts + metric scale.
+poses = "data/data_odometry_poses/dataset/poses/04.txt"
+# Filename digit count: raw drive image_02 uses 10 (0000000000.png).
+image_digits = 10
+# Projection matrix key for K (all four Pn share the same 3x3 in the rectified set).
+cam = "P0"
+# Physical camera the images/GT belong to ("02" = image_02). Drives the cam0->cam2
+# pose conjugation; MUST match img_dir's camera.
+camera = "02"
+# Velodyne .bin dir -> enables the viewer's projected-LiDAR comparison window (optional).
+velodyne_dir = "data/2011_09_30_drive_0016_sync/velodyne_points/data"
+calib_velo_to_cam = "data/2011_09_30_calib/2011_09_30/calib_velo_to_cam.txt"
+calib_cam_to_cam = "data/2011_09_30_calib/2011_09_30/calib_cam_to_cam.txt"
+lidar_digits = 10
+
+[gt]
+# Ground truth for the evaluator + comparison window.
+#   "annotated" : KITTI dense Uhrig GT (image_02/03 only; ~10x denser than one scan)
+#   "velodyne"  : project a single LiDAR scan (sparse, viewer window only)
+gt_source = "annotated"
+# Dense GT dir for this drive (0016 is a Uhrig VAL drive). Omit -> evaluator runs
+# inference/video only (no error metrics).
+gt_depth_dir = "data/data_depth_annotated/val/2011_09_30_drive_0016_sync/proj_depth/groundtruth"
+# Camera the annotated GT is for ("02" | "03"). If != `camera` it is reprojected.
+gt_camera = "02"
+# gt_frame = work_frame + offset (raw vs odometry numbering). 0 when images are raw _sync.
+annotated_frame_offset = 0
+
+# ---------------------------------------------------------------------------
+# Example: an UNSEEN, non-odometry raw drive with no GT poses -> OXTS + raw calib.
+# Uncomment and comment out [sequence]/[gt] above to use it. (pose_source="oxts")
+# ---------------------------------------------------------------------------
+# [sequence]
+# img_dir = "data/2011_09_26_drive_0022_sync/image_02/data"
+# image_digits = 10
+# cam = "P0"
+# camera = "02"
+# calib_cam_to_cam  = "data/2011_09_26_calib/calib_cam_to_cam.txt"
+# calib_velo_to_cam = "data/2011_09_26_calib/calib_velo_to_cam.txt"
+# calib_imu_to_velo = "data/2011_09_26_calib/calib_imu_to_velo.txt"
+# oxts_dir = "data/2011_09_26_drive_0022_sync/oxts"
+# [gt]
+# gt_source = "annotated"
+# gt_depth_dir = "data/data_depth_annotated/val/2011_09_26_drive_0022_sync/proj_depth/groundtruth"
+# gt_camera = "02"
+
+[run]
+# First target frame (annotated GT exists ~frame 5..N-5 on each drive).
+start = 18
+# end_frame omitted -> run to the end (clamped to #poses).
+
+[source]
+# Paper Sec IV-A adaptive source: nearest frame each direction whose camera baseline
+# to the target exceeds baseline_thresh [m], within max_lookback frames.
+baseline_thresh = 0.8
+max_lookback = 20
+
+[flow]
+# Optical flow backend: "raft" (learned, best; what the net was trained on),
+# "dis" (classical, CPU-fast), or "farneback" (debug). Use raft for the net.
+flow_method = "raft"
+fb_thresh = 1.5
+
+[raft]
+# RAFT weights: "kitti" (KITTI-finetuned, recommended) | "sintel" | "things".
+raft_weights = "kitti"
+raft_num_updates = 12
+# Fraction of full resolution to run RAFT at (1.0 = full; cheap on GPU).
+raft_scale = 1.0
+# Feed RAFT real RGB (image_02) vs tripled grayscale.
+raft_color = true
+
+[depth]
+# Confidence normalization exp(-err/sigma); paper uses 20.
+sigma = 20.0
+min_depth = 1.0
+max_depth = 120.0
+
+[uncertainty]
+# Analytic relative depth uncertainty sigma_Z/Z = sigma_flow / (fx * parallax_rad).
+# sigma_flow_px = assumed optical-flow noise (px); one of the net's input channels.
+sigma_flow_px = 0.9
+
+[fusion]
+# The two source frames combined per target = target - each gap. [1,-1] = one past +
+# one future frame (the pairing the net was trained on -- keep it at [1,-1] for the net).
+fusion_gaps = [1, -1]
+fusion_sigma_flow = [0.9, 0.9]
+# Drop a source whose baseline to the target is below this (m).
+fusion_min_baseline = 0.3
+
+[net]
+# Trained depth-fusion CNN checkpoint. The evaluator REQUIRES this (or --weights).
+# It records its own variant + input-channel count. Download from the GitHub Release
+# (see README) and place it here.
+fusion_net_ckpt = "weights/ours_best.pt"
+fusion_net_variant = "ours"
+
+[pose]
+# Pose source for the relative pose T_ts:
+#   "gt"        : read poses.txt (needs the odometry poses above).
+#   "oxts"      : raw GPS/IMU poses (needs oxts_dir + calib_imu_to_velo; non-odometry drives).
+#   "essential" : RANSAC essential matrix from the flow (R + t-direction), |t| rescaled to
+#                 the reference (gt/oxts) magnitude -- a fully image-derived pose (bar scale).
+pose_source = "gt"
+
+[device]
+# "auto" picks CUDA if available, else CPU. RAFT is slow on CPU.
+device = "auto"
+
+[viewer]
+# Viewer-only cosmetics (ignored by the evaluator).
+resize = 1.0
+side_panel_width = 380
+inspect_radius = 12.0
+cache_size = 30

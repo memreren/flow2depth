@@ -1,0 +1,32 @@
+# KITTI data (not redistributable; point configs at your local copy)
+data/
+*.bin
+*.png
+
+# trained weights (shipped as a GitHub Release asset, not in git)
+weights/
+*.pt
+*.pth
+*.ckpt
+
+# run outputs
+outputs/
+*.mp4
+*.csv
+per_frame.csv
+summary.csv
+
+# python
+__pycache__/
+*.pyc
+*.pyo
+.ipynb_checkpoints/
+*.egg-info/
+.venv/
+venv/
+
+# editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

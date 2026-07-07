@@ -1,0 +1,127 @@
+# Manifest for flow2depth/build_dataset.py -- precomputes the fusion-net training
+# tensors (per-source depth/reproj/parallax/fb maps) per target frame.
+#
+# Run (from repo root, inside cv-env):
+#   conda run -n cv-env python flow2depth/build_dataset.py --config configs/fusion_dataset.toml
+# Build/append a subset (merges into the existing manifest.json):
+#   ... --drives 2011_09_30_drive_0018
+#
+# Images + dense GT are NOT dumped (read from disk at train time). Confidence and
+# sigma_Z are derived on load from reproj/parallax, so tuning needs no re-dump.
+
+[defaults]
+out_dir = "data/fusion_dataset"
+# Source frames per target, GAP convention (source = t - gap): 1 = t-1 (back), -1 = t+1 (fwd).
+# In selection="adaptive" only the SIGN matters (one backward + one forward source).
+source_gaps = [1, -1]
+# Source selection:
+#   "adaptive" -> paper Sec IV-A: per direction, nearest frame with baseline > baseline_thresh
+#                 (well-conditioned regardless of vehicle speed; realized gap varies per frame).
+#   "gaps"     -> legacy: the exact frame gap.
+selection = "adaptive"
+baseline_thresh = 0.8
+max_lookback = 20
+# Take every Nth GT frame (adjacent video frames are near-duplicates -> redundant).
+stride = 2
+# Flow backend used to GENERATE proposals (deterministic -> dumped once).
+flow_method = "raft"
+raft_weights = "kitti"
+raft_scale = 1.0
+raft_color = true
+fb_thresh = 1.5
+sigma = 20.0
+# Skip a source whose baseline to the target is below this (m). Under adaptive selection this
+# is a floor for the rare truly-stopped frames where even max_lookback can't reach the thresh.
+fusion_min_baseline = 0.3
+# Working camera = color image_02; GT is also image_02 (native, no reprojection).
+camera = "02"
+gt_camera = "02"
+image_digits = 10
+annotated_frame_offset = 0
+device = "auto"
+
+# Drives. Paths are derived from name/seq/gt_split:
+#   img_dir = data/<name>_sync/image_02/data
+#   calib   = data/data_odometry_gray/dataset/sequences/<seq>/calib.txt
+#   poses   = data/data_odometry_poses/dataset/poses/<seq>.txt
+#   gt      = data/data_depth_annotated/<gt_split>/<name>_sync/proj_depth/groundtruth
+# split = OUR assignment (train/val/test). gt_split = KITTI Uhrig subdir (train/val), independent.
+
+# ---- TEST ----
+[[drives]]
+name = "2011_09_30_drive_0016"     # in-day test (09_30), continuity with the 0.063 result
+seq = "04"
+split = "test"
+gt_split = "val"
+stride = 2
+
+[[drives]]
+name = "2011_10_03_drive_0027"     # cross-day test (10_03), provisional (0042/0034 are in train)
+seq = "00"
+split = "test"
+gt_split = "train"
+stride = 4                          # 4544 frames -> ~1100, plenty for eval
+
+# ---- VAL (model selection) ----
+[[drives]]
+name = "2011_09_30_drive_0033"
+seq = "09"
+split = "val"
+gt_split = "train"
+stride = 4
+
+# ---- TRAIN ----
+[[drives]]
+name = "2011_09_30_drive_0020"
+seq = "06"
+split = "train"
+gt_split = "train"
+
+[[drives]]
+name = "2011_09_30_drive_0027"
+seq = "07"
+split = "train"
+gt_split = "train"
+
+[[drives]]
+name = "2011_09_30_drive_0034"
+seq = "10"
+split = "train"
+gt_split = "train"
+
+[[drives]]
+name = "2011_10_03_drive_0042"     # cross-day training data (10_03)
+seq = "01"
+split = "train"
+gt_split = "train"
+
+[[drives]]
+name = "2011_10_03_drive_0034"     # cross-day training data (10_03), big -> leaner stride
+seq = "02"
+split = "train"
+gt_split = "train"
+stride = 3                          # 4663 frames -> ~1550, so one drive doesn't dominate
+
+[[drives]]
+name = "2011_09_30_drive_0018"     # extra 09_30 training (seq05, offset 0)
+seq = "05"
+split = "train"
+gt_split = "train"
+
+[[drives]]
+name = "2011_09_30_drive_0028"     # extra 09_30 training (seq08). Odometry starts at raw 1100:
+seq = "08"                          # pose_offset re-indexes poses to raw space (see build_dataset).
+split = "train"
+gt_split = "train"
+pose_offset = 1100
+
+# ---- UNSEEN-DAY TEST (no odometry correspondence -> raw calib + OXTS poses fallback) ----
+[[drives]]
+name = "2011_09_26_drive_0022"     # 09_26 is NOT a training day -> genuine cross-day test
+split = "test"
+gt_split = "train"
+pose_source = "oxts"
+
+# 2011_09_28_drive_0039 DROPPED: parked drive (4.5m total motion over 352 frames, 97%
+# stationary) -> no camera baseline -> no triangulation. Unusable for motion-parallax depth.
+# If a 09_28 unseen-day test is wanted, pick a MOVING 09_28 drive instead.
