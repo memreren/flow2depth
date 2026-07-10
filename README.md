@@ -87,10 +87,20 @@ slow on CPU. The fusion CNN itself runs in ~17 ms/frame on an RTX 3060 Laptop.
 
 ## Trained weights
 
-The fusion weights are **not** tracked in git (121 MB). Place `ours_best.pt` at
-`weights/ours_best.pt` (the path `configs/default.toml` expects), or point at it
-with `--weights /path/to/ours_best.pt`. To regenerate the checkpoint from scratch,
-see [Training](#training).
+The fusion weights are **not** tracked in git (121 MB). Download `ours_best.pt`
+from the repository's [latest Release](https://github.com/memreren/flow2depth/releases/latest)
+and place it at `weights/ours_best.pt` -- the path `configs/default.toml` expects:
+
+```
+flow2depth/
+  weights/ours_best.pt      <- downloaded release asset
+  configs/default.toml
+  evaluate_kitti.py
+```
+
+Then `python evaluate_kitti.py --config configs/default.toml` finds it with no
+extra flags (or point anywhere with `--weights /path/to/ours_best.pt`). To
+regenerate the checkpoint from scratch instead, see [Training](#training).
 
 ## Data setup
 

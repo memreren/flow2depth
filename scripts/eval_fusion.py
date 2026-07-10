@@ -105,7 +105,7 @@ def _dump_stack(path, sample, depth_flat, cap):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--manifest", type=Path, default=HERE.parent / "data/fusion_dataset/manifest.json")
-    ap.add_argument("--ckpt-dir", type=Path, default=HERE.parent / "outputs/fusion")
+    ap.add_argument("--ckpt-dir", type=Path, default=HERE.parent / "weights")
     ap.add_argument("--cap", type=float, default=80.0)
     ap.add_argument("--sigma-flow", type=float, default=0.9)
     ap.add_argument("--dump", type=int, default=0, help="save K qualitative stacks")
