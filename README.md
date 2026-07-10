@@ -172,7 +172,7 @@ python online_viewer.py --config configs/default.toml --start 18
 ```
 
 Two OpenCV windows: a main canvas (depth proposal / fusion + a text dashboard) and
-a projected-LiDAR window for eyeballing accuracy. Press `N` to switch on network
+a projected-LiDAR window for eyeballing accuracy. Press `N` (shift + n) to switch on network
 fusion (needs the weights).
 
 | Key | Action |
